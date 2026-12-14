@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Minhas Horas</title>
+<meta name="claude:search" content="Aplicativo de controle de ponto. Registra entrada e saída da empresa e saída e chegada de viagem, calcula horas extras com tolerância configurável, exporta e importa CSV. Parecido com um cartão de ponto."/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<style>
+:root{--bg:#f4f6fa;--c:#fff;--t:#1a1f2b;--m:#667085;--p:#1d4ed8;--b:#dde2ea;--r:#c62828;--g:#15803d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--c:#1a202c;--t:#e8ecf3;--m:#97a1b3;--p:#6b9bff;--b:#2c3445;--r:#ff6b6b;--g:#4ade80}}
+:root[data-theme="dark"]{--bg:#10141c;--c:#1a202c;--t:#e8ecf3;--m:#97a1b3;--p:#6b9bff;--b:#2c3445;--r:#ff6b6b;--g:#4ade80}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding-bottom:76px}
+main{max-width:560px;margin:auto;padding:14px}
+h1{font-size:20px;margin:6px 0 12px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--m);margin:8px 0 3px}
+input,textarea{width:100%;padding:10px;font-size:16px;border:1px solid var(--b);border-radius:8px;background:var(--bg);color:var(--t)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font-size:15px;padding:11px 14px;border-radius:8px;border:0;background:var(--p);color:#fff;margin-top:10px}
+button.s{background:var(--b);color:var(--t)}button.d{background:var(--r)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;margin:0;border-radius:0;background:none;color:var(--m);padding:15px 4px}
+nav button.on{color:var(--p);font-weight:700}
+.ex{color:var(--g);font-weight:700}.sm{font-size:13px;color:var(--m)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.tot{font-size:26px;font-weight:700;color:var(--g)}
+#md{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+</style></head><body>
+<main>
+<section id="v-reg"><h1>Registros</h1>
+<div class="card"><div class="sm">Total de horas extras</div><div class="tot" id="tot">0:00</div></div>
+<div id="lista"></div></section>
+
+<section id="v-novo" hidden><h1 id="tn">Novo registro</h1>
+<div class="card">
+<label>Data</label><input type="date" id="f-d">
+<b>Empresa</b>
+<div class="g"><div><label>Entrei</label><input type="time" id="f-e"></div><div><label>Saí</label><input type="time" id="f-s"></div></div>
+<b>Viagem</b>
+<div class="g"><div><label>Saí</label><input type="time" id="f-vs"></div><div><label>Cheguei</label><input type="time" id="f-vc"></div></div>
+<div class="sm" style="margin-top:8px">Vai usar os padrões e a tolerância configurados hoje.</div>
+<button onclick="salvar()">Salvar</button> <button class="s" onclick="limpar()">Limpar</button>
+</div></section>
+
+<section id="v-cfg" hidden><h1>Configurações</h1>
+<div class="card"><b>Empresa por dia da semana</b>
+<div class="sm">Entrada e saída de cada dia (segunda a sábado)</div><div id="dias"></div>
+<label>Padrão geral (domingo e dias em branco)</label>
+<div class="g"><div><label>Entrada</label><input type="time" id="c-e"></div><div><label>Saída</label><input type="time" id="c-s"></div></div>
+<b>Viagem (padrão)</b>
+<div class="g"><div><label>Saída</label><input type="time" id="c-vs"></div><div><label>Chegada</label><input type="time" id="c-vc"></div></div>
+<label>Tolerância (minutos)</label><input type="number" min="0" id="c-t">
+<div class="sm" style="margin-top:8px">Passou da tolerância, conta tudo: com tolerância 5, se passou 6 min, soma 6 min. Mudar o padrão não altera registros antigos.</div>
+<button onclick="salvarCfg()">Salvar configurações</button></div>
+<div class="card"><b>CSV</b>
+<button onclick="exportar()">Baixar CSV</button> <button class="s" onclick="compartilhar()">Compartilhar / enviar</button>
+<button class="s" onclick="document.getElementById('arq').click()">Importar arquivo</button>
+<input type="file" id="arq" hidden>
+<details style="margin-top:10px"><summary class="sm">Opção por texto (copiar e colar)</summary>
+<textarea id="csv" rows="6"></textarea>
+<button class="s" onclick="copiar()">Copiar</button> <button class="s" onclick="importar(document.getElementById('csv').value)">Importar texto</button></details>
+<button class="s" onclick="restaurar()">Restaurar do arquivo salvo</button>
+<div class="sm" id="msg"></div></div></section>
+</main>
+
+<div id="md"><div class="card" style="width:100%;max-width:340px"><b>Excluir registro</b>
+<label>Senha</label><input type="password" inputmode="numeric" id="pw">
+<div class="sm" id="pe" style="color:var(--r)"></div>
+<button class="d" onclick="confirmar()">Excluir</button> <button class="s" onclick="fechar()">Cancelar</button></div></div>
+
+<nav><button class="on" data-v="reg">Registros</button><button data-v="novo">Novo</button><button data-v="cfg">Config</button></nav>
+
+<script>
+const K='horas_v1',$=i=>document.getElementById(i);
+let S={cfg:{e:'08:00',s:'17:00',vs:'08:00',vc:'17:00',t:5},recs:[]},alvo=null;
+try{const x=localStorage.getItem(K);if(x)S=JSON.parse(x)}catch(e){}
+S.cfg.dias=S.cfg.dias||{};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}autoSave()};
+const m=t=>t?(+t.slice(0,2))*60+(+t.slice(3,5)):null;
+const fm=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+// extra: cada ponto conta se passar da tolerância; conta o valor cheio
+function calc(r){let x=0;const t=+r.t;
+ const add=d=>{if(d>t)x+=d};
+ if(r.e&&r.pe)add(m(r.pe)-m(r.e));
+ if(r.s&&r.ps)add(m(r.s)-m(r.ps));
+ if(r.vs&&r.pvs)add(m(r.pvs)-m(r.vs));
+ if(r.vc&&r.pvc)add(m(r.vc)-m(r.pvc));
+ return x}
+function ir(v){['reg','novo','cfg'].forEach(k=>$('v-'+k).hidden=k!==v);
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ if(v==='reg')lista();if(v==='cfg')cfgForm()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ir(b.dataset.v));
+function lista(){let tot=0;const L=[...S.recs].sort((a,b)=>b.d.localeCompare(a.d));
+ $('lista').innerHTML=L.map(r=>{const x=calc(r);tot+=x;
+  return `<div class="card"><div class="row"><b onclick="editar('${r.d}')">${r.d.split('-').reverse().join('/')}</b><span class="ex">${x?'+'+fm(x):'sem extra'}</span></div>
+  <div class="sm">Empresa: ${r.e||'--'} → ${r.s||'--'} (padrão ${r.pe}–${r.ps})<br>Viagem: ${r.vs||'--'} → ${r.vc||'--'} (padrão ${r.pvs}–${r.pvc})<br>Tolerância ${r.t} min</div>
+  <button class="s" onclick="editar('${r.d}')">Editar</button> <button class="d" onclick="pedir('${r.d}')">Excluir</button></div>`}).join('')||'<div class="sm">Nenhum registro ainda.</div>';
+ $('tot').textContent=fm(tot)}
+function limpar(){['d','e','s','vs','vc'].forEach(k=>$('f-'+k).value='');$('f-d').value=new Date().toISOString().slice(0,10);$('tn').textContent='Novo registro'}
+function editar(d){const r=S.recs.find(x=>x.d===d);ir('novo');$('f-d').value=d;$('f-e').value=r.e;$('f-s').value=r.s;$('f-vs').value=r.vs;$('f-vc').value=r.vc;$('tn').textContent='Editar registro'}
+function salvar(){const d=$('f-d').value;if(!d)return alert_('Informe a data');
+ const c=S.cfg,dd=c.dias[new Date(d+'T12:00:00').getDay()]||{},r={d,e:$('f-e').value,s:$('f-s').value,vs:$('f-vs').value,vc:$('f-vc').value,pe:dd.e||c.e,ps:dd.s||c.s,pvs:c.vs,pvc:c.vc,t:c.t};
+ const o=S.recs.find(x=>x.d===d);
+ if(o){r.pe=o.pe;r.ps=o.ps;r.pvs=o.pvs;r.pvc=o.pvc;r.t=o.t} // passado é passado
+ S.recs=S.recs.filter(x=>x.d!==d);S.recs.push(r);save();limpar();ir('reg')}
+function alert_(t){const a=$('msg');a.textContent=t;ir('cfg')}
+function cfgForm(){const c=S.cfg;$('c-e').value=c.e;$('c-s').value=c.s;$('c-vs').value=c.vs;$('c-vc').value=c.vc;$('c-t').value=c.t;
+ const N=['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+ $('dias').innerHTML=[1,2,3,4,5,6].map(i=>{const d=c.dias[i]||{};return `<div class="row" style="align-items:center;margin-top:6px"><span style="width:72px">${N[i]}</span><input type="time" id="d${i}e" value="${d.e||c.e}"><input type="time" id="d${i}s" value="${d.s||c.s}"></div>`}).join('')}
+function salvarCfg(){const dias={};[1,2,3,4,5,6].forEach(i=>{const e=$('d'+i+'e').value,s=$('d'+i+'s').value;if(e||s)dias[i]={e,s}});
+ S.cfg={e:$('c-e').value,s:$('c-s').value,vs:$('c-vs').value,vc:$('c-vc').value,t:Math.max(0,+$('c-t').value||0),dias};save();$('msg').textContent='Configurações salvas. Registros antigos não mudam.'}
+function pedir(d){alvo=d;$('pw').value='';$('pe').textContent='';$('md').style.display='flex'}
+function fechar(){$('md').style.display='none'}
+function confirmar(){if($('pw').value!=='1111'){$('pe').textContent='Senha incorreta';return}
+ S.recs=S.recs.filter(x=>x.d!==alvo);save();fechar();lista()}
+const H='data,entrada,saida,viagem_saida,viagem_chegada,padrao_entrada,padrao_saida,padrao_viagem_saida,padrao_viagem_chegada,tolerancia,extra_min';
+function exportar(){const t=H+'\n'+S.recs.map(r=>[r.d,r.e,r.s,r.vs,r.vc,r.pe,r.ps,r.pvs,r.pvc,r.t,calc(r)].join(',')).join('\n');
+ $('csv').value=t;
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='horas.csv';a.click()}catch(e){}
+ $('msg').textContent='CSV gerado. Se o download não iniciar, toque em Copiar e salve o texto.'}
+async function compartilhar(){const t=H+'\n'+S.recs.map(r=>[r.d,r.e,r.s,r.vs,r.vc,r.pe,r.ps,r.pvs,r.pvc,r.t,calc(r)].join(',')).join('\n');
+ const f=new File([t],'horas.csv',{type:'text/csv'});
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Minhas horas'});$('msg').textContent='Arquivo enviado.';return}}catch(e){if(e.name==='AbortError')return}
+ exportar()}
+function copiar(){const t=$('csv');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand('copy')};$('msg').textContent='Copiado.'}
+function importar(t){const L=t.trim().split(/\r?\n/).slice(1).filter(Boolean);const N=[];
+ L.forEach(l=>{const p=l.split(',');if(p.length<10||!p[0])return;
+  const r={d:p[0],e:p[1],s:p[2],vs:p[3],vc:p[4],pe:p[5],ps:p[6],pvs:p[7],pvc:p[8],t:+p[9]||0};
+  N.filter(x=>x.d===r.d).forEach(x=>N.splice(N.indexOf(x),1));N.push(r)});
+ if(!N.length){$('msg').textContent='Nenhum registro válido no CSV. Nada foi alterado.';return}
+ S.recs=N;save();lista();$('msg').textContent=N.length+' registro(s) importado(s). Os registros anteriores foram substituídos.'}
+$('arq').onchange=e=>{const f=e.target.files[0];if(!f)return;const R=new FileReader();R.onload=()=>importar(R.result);R.readAsText(f)};
+const FS=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Filesystem;
+const DIR='MinhasHoras/';let DB='DOCUMENTS';
+function csvTxt(){return H+'\n'+S.recs.map(r=>[r.d,r.e,r.s,r.vs,r.vc,r.pe,r.ps,r.pvs,r.pvc,r.t,calc(r)].join(',')).join('\n')}
+async function gravar(dir){
+ await FS.writeFile({path:DIR+'horas.csv',data:csvTxt(),directory:dir,encoding:'utf8',recursive:true});
+ await FS.writeFile({path:DIR+'horas_config.json',data:JSON.stringify(S.cfg),directory:dir,encoding:'utf8',recursive:true})}
+async function autoSave(){if(!FS)return;
+ try{await gravar(DB);$('msg').textContent='Salvo automaticamente em '+(DB==='DOCUMENTS'?'Documentos':'pasta do app')+'/MinhasHoras/horas.csv'}
+ catch(e){if(DB==='DOCUMENTS'){DB='EXTERNAL';try{await gravar(DB);$('msg').textContent='Salvo na pasta do app (Android/data). Documentos não permitido.';return}catch(e2){}}
+  $('msg').textContent='Não consegui gravar o arquivo: '+(e.message||e)}}
+async function lerArq(nome){for(const d of ['DOCUMENTS','EXTERNAL']){try{return (await FS.readFile({path:DIR+nome,directory:d,encoding:'utf8'})).data}catch(e){}}return null}
+async function restaurar(){if(!FS){$('msg').textContent='Disponível só no app instalado.';return}
+ const c=await lerArq('horas.csv');if(!c){$('msg').textContent='Arquivo salvo não encontrado.';return}
+ importar(c);const j=await lerArq('horas_config.json');
+ if(j){try{S.cfg=Object.assign(S.cfg,JSON.parse(j));S.cfg.dias=S.cfg.dias||{};save()}catch(e){}}
+ lista();$('msg').textContent='Dados restaurados do arquivo.'}
+limpar();lista();
+if(!S.recs.length&&FS)restaurar();
+</script></body></html>

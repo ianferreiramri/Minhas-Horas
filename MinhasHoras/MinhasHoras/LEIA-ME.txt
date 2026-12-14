@@ -1,0 +1,10 @@
+COMO GERAR O APK (sem instalar nada)
+1. Crie conta grátis em github.com e um repositório novo (nome: minhas-horas).
+2. Envie TODOS os arquivos desta pasta, inclusive a pasta oculta .github
+   (no computador: arraste a pasta inteira; no celular: "Add file > Create new file"
+   e digite o nome .github/workflows/build.yml e cole o conteúdo).
+3. Aba "Actions" > "Gerar APK" > "Run workflow". Espere uns 5 a 8 minutos.
+4. Abra a execução concluída, role até "Artifacts", baixe MinhasHoras-APK (zip), extraia o app-debug.apk.
+5. Instale no Android (permita "instalar apps desconhecidos").
+Dados: salvos sozinhos em Documentos/MinhasHoras/horas.csv a cada alteração.
+Para restaurar: Config > "Restaurar do arquivo salvo".

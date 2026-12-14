@@ -6,21 +6,26 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: MinhasHoras
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 20}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
+      - name: Achar a pasta do projeto
+        run: |
+          F=$(find . -name package.json -not -path '*/node_modules/*' | head -n1)
+          echo "Encontrado: $F"
+          echo "APP=$(dirname "$F")" >> $GITHUB_ENV
       - run: npm install
+        working-directory: ${{ env.APP }}
       - run: npx cap add android
+        working-directory: ${{ env.APP }}
       - run: npx cap sync android
+        working-directory: ${{ env.APP }}
       - run: ./gradlew assembleDebug
-        working-directory: MinhasHoras/android
+        working-directory: ${{ env.APP }}/android
       - uses: actions/upload-artifact@v4
         with:
           name: MinhasHoras-APK
-          path: MinhasHoras/android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APP }}/android/app/build/outputs/apk/debug/app-debug.apk
